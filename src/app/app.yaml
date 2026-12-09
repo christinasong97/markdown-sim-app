@@ -7,6 +7,6 @@ env:
   - name: SERVING_ENDPOINT
     valueFrom: serving-endpoint
   - name: DATABRICKS_WAREHOUSE_ID
-    valueFrom: sql-warehouse
+    value: 94e9371f643e7c6d   # quick test: point at the starter warehouse directly
   - name: INVENTORY_TABLE
     valueFrom: inventory-table

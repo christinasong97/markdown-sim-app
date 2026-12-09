@@ -115,6 +115,10 @@ with simulate_tab:
             color=alt.condition("datum.Best", alt.value("#FF3621"), alt.value("#8A9BA8")),
             tooltip=["Discount", alt.Tooltip("units:Q", format=",.0f"), alt.Tooltip("margin:Q", format="$,.0f")],
         ).properties(height=280), use_container_width=True)
+        # v1.1.0: planners asked to take the scenarios into their markdown review deck
+        st.download_button("⬇️ Download scenarios (CSV)", results.drop(columns=["Best"]).to_csv(index=False),
+                           file_name=f"markdown_scenarios_{product['brand']}_{product['region']}.csv".replace(" ", "_"),
+                           mime="text/csv")
 
 with overstock_tab:
     st.subheader("Top 20 overstocked styles")
