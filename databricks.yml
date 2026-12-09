@@ -11,6 +11,8 @@ bundle:
 
 include:
   - resources/*.yml
+  # Your own untracked settings (gitignored), e.g. the inventory table name; see README "Before you start"
+  - local/*.yml
 
 variables:
   app_name:
@@ -20,8 +22,8 @@ variables:
     description: Demand forecast model serving endpoint
     default: demand-forecast
   inventory_table:
-    description: Unity Catalog table the Overstock tab reads (catalog.schema.table). Set it in CI as the
-      BUNDLE_VAR_inventory_table variable and locally in .databricks/bundle/<target>/variable-overrides.json
+    description: Unity Catalog table the Overstock tab reads (catalog.schema.table). In CI it comes from the
+      INVENTORY_TABLE secret; for your dev copy set it in local/overrides.yml (gitignored)
   warehouse_id:
     description: SQL warehouse for Unity Catalog reads
     lookup:

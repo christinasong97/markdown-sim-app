@@ -8,3 +8,6 @@ __pycache__/
 
 # presenter notes stay local
 DEMO_SCRIPT.md
+
+# your own bundle settings (not committed)
+local/

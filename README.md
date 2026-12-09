@@ -18,31 +18,36 @@ scripts/                        check_policy.sh, wait_for_app.sh, setup_cicd_sp.
 
 ## Before you start
 
-The Overstock tab reads a Unity Catalog table that you point the bundle at (it isn't hard-coded):
+The Overstock tab reads a Unity Catalog table that you point the bundle at (it isn't in the repo).
+Create `local/overrides.yml` in your copy of the repo (a Databricks Git folder or a clone); it's gitignored:
 
-```bash
-mkdir -p .databricks/bundle/dev
-echo '{"inventory_table": "<catalog>.<schema>.inventory"}' > .databricks/bundle/dev/variable-overrides.json
+```yaml
+targets:
+  dev:
+    variables:
+      inventory_table: <catalog>.<schema>.inventory
 ```
 
-In CI the same value comes from the GitHub environment secret `INVENTORY_TABLE` (a secret, so public Actions logs mask it, like `DATABRICKS_HOST`).
+In CI the same value comes from the GitHub environment secret `INVENTORY_TABLE` (a secret, so public
+Actions logs mask it, like `DATABRICKS_HOST`).
 
-## Data scientist loop
+## Data scientist loop (all in the browser)
+
+1. **Workspace → Create → Git folder** with this repo's URL. Add `local/overrides.yml` (above).
+2. Open `databricks.yml` → **Deployments** → target **dev** → **Deploy**. Then in **Bundle resources**, click run
+   next to `markdown_sim` to start your copy (`markdown-sim-dev`).
+3. Make your change in the workspace editor, then **Git → Create Branch**, and **Commit & Push**.
+4. On GitHub, **Compare & pull request**. CI runs unit tests, bundle validate and **IT's policy checks**, and
+   tells you exactly what to fix.
+5. Merge → staging deploys itself. **Releases → Draft a new release** → prod deploys after a required reviewer
+   approves.
+
+Prefer a terminal? The same steps with the CLI:
 
 ```bash
-# 1. build and try your own copy (deploys as you, app name markdown-sim-dev)
-databricks bundle validate -t dev
 databricks bundle deploy -t dev && databricks bundle run markdown_sim -t dev
-
-# 2. check IT policy before you open a PR (same check CI runs)
-./scripts/check_policy.sh dev
-./scripts/check_policy.sh prod     # fails on a laptop by design (APP-04): prod is deployed by CI
-
-# 3. open a PR -> CI runs tests + policy -> merge -> staging -> publish a release -> prod
+./scripts/check_policy.sh dev      # IT's policy checks, same as CI
 ```
-
-You can also deploy the `dev` target from the workspace UI: open this repo as a Git folder,
-open `databricks.yml`, and click **Deploy** in the bundle panel.
 
 ## Environments
 
