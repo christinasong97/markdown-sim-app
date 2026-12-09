@@ -1,10 +1,10 @@
 # Markdown Simulator: one bundle = the app + its resources + per-environment settings.
 #
-#   dev      -> your personal copy, deployed from your laptop or the workspace UI
+#   dev      -> your personal copy, deployed from your workspace Git folder (Deployments panel)
 #   staging  -> deployed by GitHub Actions on every merge to main (as the CI/CD service principal)
 #   prod     -> deployed by GitHub Actions after a required reviewer approves
 #
-# No workspace host is pinned: locally it comes from your CLI profile, in CI from DATABRICKS_HOST.
+# No workspace host is pinned: in the workspace UI it is the current workspace, in CI DATABRICKS_HOST.
 # To use separate dev / staging / prod workspaces, add workspace.host per target; nothing else changes.
 bundle:
   name: markdown-sim-app
