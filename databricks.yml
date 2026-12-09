@@ -1,0 +1,65 @@
+# Markdown Simulator: one bundle = the app + its resources + per-environment settings.
+#
+#   dev      -> your personal copy, deployed from your laptop or the workspace UI
+#   staging  -> deployed by GitHub Actions on every merge to main (as the CI/CD service principal)
+#   prod     -> deployed by GitHub Actions after a required reviewer approves
+#
+# No workspace host is pinned: locally it comes from your CLI profile, in CI from DATABRICKS_HOST.
+# To use separate dev / staging / prod workspaces, add workspace.host per target; nothing else changes.
+bundle:
+  name: markdown-sim-app
+
+include:
+  - resources/*.yml
+
+variables:
+  app_name:
+    description: Databricks App name (lowercase, hyphens, max 30 characters, unique per workspace)
+    default: markdown-sim
+  serving_endpoint:
+    description: Demand forecast model serving endpoint
+    default: demand-forecast
+  inventory_table:
+    description: Unity Catalog table the Overstock tab reads (catalog.schema.table). Set it in CI as the
+      BUNDLE_VAR_inventory_table variable and locally in .databricks/bundle/<target>/variable-overrides.json
+  warehouse_id:
+    description: SQL warehouse for Unity Catalog reads
+    lookup:
+      warehouse: Serverless Starter Warehouse
+  cicd_service_principal:
+    description: Application ID of the CI/CD service principal (GitHub Actions authenticates as it)
+    default: 8586c6cb-598e-4c59-89bd-17353ac1b012  # the demo's CI/CD SP; override with BUNDLE_VAR_cicd_service_principal
+  app_users_group:
+    description: Group that can open the app
+    default: users
+
+targets:
+  dev:
+    # Development mode: deploys as you, into your own folder, and lets you iterate fast.
+    # App names are NOT auto-prefixed in dev mode and must be unique per workspace, so give your
+    # copy its own name, e.g. --var app_name=markdown-sim-<initials>
+    mode: development
+    default: true
+    variables:
+      app_name: markdown-sim-dev
+
+  staging:
+    mode: production
+    workspace:
+      # One fixed location so every CI run updates the same deployment (and the same state).
+      root_path: /Workspace/Users/${var.cicd_service_principal}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      app_name: markdown-sim-stg
+    permissions:
+      - level: CAN_MANAGE
+        service_principal_name: ${var.cicd_service_principal}
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${var.cicd_service_principal}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      app_name: markdown-sim-prod
+    permissions:
+      - level: CAN_MANAGE
+        service_principal_name: ${var.cicd_service_principal}

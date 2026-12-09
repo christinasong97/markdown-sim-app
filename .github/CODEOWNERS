@@ -1,0 +1,9 @@
+# IT / Platform own the guardrails: changes to these paths need their review.
+# (In the demo the stand-in owner is the presenter.)
+/policy/                @christinasong97
+/.github/               @christinasong97
+/databricks.yml         @christinasong97
+/scripts/               @christinasong97
+# Data scientists own the app code and its resource file.
+/src/                   @christinasong97
+/resources/             @christinasong97

@@ -1,0 +1,56 @@
+# Example IT policy for Databricks Apps.
+# Owned by the Platform / IT team (see .github/CODEOWNERS): data scientists can read it and run the
+# checks locally, but changes to this file need IT's approval in the pull request.
+#
+# Checked on every pull request by policy/check_app_policy.py against the *resolved* bundle
+# (`databricks bundle validate -o json -t <target>`), so variables and target overrides count.
+#
+# Run it yourself before opening a PR:
+#   ./scripts/check_policy.sh dev        (or staging / prod)
+
+rules:
+  APP-01:
+    title: App names follow the naming standard
+    name_pattern: "^(markdown-sim|dsml-)[a-z0-9-]*$"   # team prefix, lowercase, hyphens
+    max_length: 30
+
+  APP-02:
+    title: Every app has a description (shown to users in the Apps list)
+
+  APP-03:
+    title: End users get CAN_USE through groups, never individuals
+    allowed_group_levels: [CAN_USE]
+    allow_individual_users: false
+
+  APP-04:
+    title: In staging and prod only the CI/CD service principal can manage the app
+    targets: [staging, prod]
+
+  APP-05:
+    title: App resources are least privilege and of an approved type
+    allowed:
+      serving_endpoint: [CAN_QUERY]
+      sql_warehouse: [CAN_USE]
+      secret: [READ]
+      uc_securable: [READ_VOLUME, SELECT]
+      database: [CAN_CONNECT_AND_CREATE]
+
+  APP-06:
+    title: On-behalf-of-user scopes come from the approved list
+    allowed_user_api_scopes: [sql, serving.serving-endpoints, files.files]
+
+  APP-07:
+    title: App compute is Medium unless IT grants an exception
+    allowed_compute_sizes: [MEDIUM]
+
+  APP-08:
+    title: No credentials, hostnames or resource IDs hard-coded in app code or app.yaml
+    # Declare resources and read them with valueFrom instead.
+    forbidden_patterns:
+      - "dapi[0-9a-f]{32}"                     # personal access token
+      - "(?i)(client_secret|password)\\s*[:=]\\s*['\"][^'\"]+"
+      - "[a-z0-9-]+\\.cloud\\.databricks\\.com" # workspace hostname
+    id_like_env_value: "^[0-9a-f]{16}$"        # e.g. a warehouse ID in app.yaml env
+
+  APP-09:
+    title: Python dependencies are pinned (==, ~= or >=)

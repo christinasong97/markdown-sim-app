@@ -1,0 +1,26 @@
+diff --git a/resources/markdown_sim.app.yml b/resources/markdown_sim.app.yml
+index 5494dcf..4b7843a 100644
+--- a/resources/markdown_sim.app.yml
++++ b/resources/markdown_sim.app.yml
+@@ -25,9 +25,6 @@ resources:
+       permissions:
+         - level: CAN_USE
+           group_name: ${var.app_users_group}
+-        # let the planning team restart the app themselves
+-        - level: CAN_MANAGE
+-          group_name: ${var.app_users_group}
+ 
+       # Option: let prod pull code straight from GitHub instead of uploading it from the runner.
+       # git_repository:
+diff --git a/src/app/app.yaml b/src/app/app.yaml
+index 0eaa5ab..619a70b 100644
+--- a/src/app/app.yaml
++++ b/src/app/app.yaml
+@@ -7,6 +7,6 @@ env:
+   - name: SERVING_ENDPOINT
+     valueFrom: serving-endpoint
+   - name: DATABRICKS_WAREHOUSE_ID
+-    value: 94e9371f643e7c6d   # quick test: point at the starter warehouse directly
++    valueFrom: sql-warehouse
+   - name: INVENTORY_TABLE
+     valueFrom: inventory-table

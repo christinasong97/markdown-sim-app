@@ -1,0 +1,35 @@
+resources:
+  apps:
+    markdown_sim:
+      name: ${var.app_name}
+      description: Markdown & Promo Simulator - demand forecast what-ifs and overstock view
+      source_code_path: ../src/app   # command and env live in src/app/app.yaml
+
+      # Least privilege: the app's own service principal gets exactly these grants, per environment.
+      # The keys (serving-endpoint, sql-warehouse) are what app.yaml's valueFrom refers to.
+      resources:
+        - name: serving-endpoint
+          serving_endpoint:
+            name: ${var.serving_endpoint}
+            permission: CAN_QUERY
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+        - name: inventory-table
+          uc_securable:
+            securable_full_name: ${var.inventory_table}
+            securable_type: TABLE
+            permission: SELECT
+
+      permissions:
+        - level: CAN_USE
+          group_name: ${var.app_users_group}
+
+      # Option: let prod pull code straight from GitHub instead of uploading it from the runner.
+      # git_repository:
+      #   url: https://github.com/christinasong97/markdown-sim-app
+      #   provider: gitHub
+      # git_source:
+      #   tag: v1.1.0
+      #   source_code_path: src/app

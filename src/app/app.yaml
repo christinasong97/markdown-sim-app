@@ -1,0 +1,12 @@
+# Runtime config, read by Databricks Apps for every deployment (bundle, CLI or UI from Git).
+# valueFrom names must match the app resource keys declared in resources/markdown_sim.app.yml
+# (or added on the app's page in the UI).
+command: ["streamlit", "run", "app.py"]
+
+env:
+  - name: SERVING_ENDPOINT
+    valueFrom: serving-endpoint
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: INVENTORY_TABLE
+    valueFrom: inventory-table

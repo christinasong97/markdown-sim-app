@@ -1,0 +1,48 @@
+diff --git a/resources/markdown_sim.app.yml b/resources/markdown_sim.app.yml
+index 4b7843a..5494dcf 100644
+--- a/resources/markdown_sim.app.yml
++++ b/resources/markdown_sim.app.yml
+@@ -25,6 +25,9 @@ resources:
+       permissions:
+         - level: CAN_USE
+           group_name: ${var.app_users_group}
++        # let the planning team restart the app themselves
++        - level: CAN_MANAGE
++          group_name: ${var.app_users_group}
+ 
+       # Option: let prod pull code straight from GitHub instead of uploading it from the runner.
+       # git_repository:
+diff --git a/src/app/VERSION b/src/app/VERSION
+index 0ec25f7..795460f 100644
+--- a/src/app/VERSION
++++ b/src/app/VERSION
+@@ -1 +1 @@
+-v1.0.0
++v1.1.0
+diff --git a/src/app/app.py b/src/app/app.py
+index d8154c0..7c0e6bf 100644
+--- a/src/app/app.py
++++ b/src/app/app.py
+@@ -115,6 +115,10 @@ with simulate_tab:
+             color=alt.condition("datum.Best", alt.value("#FF3621"), alt.value("#8A9BA8")),
+             tooltip=["Discount", alt.Tooltip("units:Q", format=",.0f"), alt.Tooltip("margin:Q", format="$,.0f")],
+         ).properties(height=280), use_container_width=True)
++        # v1.1.0: planners asked to take the scenarios into their markdown review deck
++        st.download_button("⬇️ Download scenarios (CSV)", results.drop(columns=["Best"]).to_csv(index=False),
++                           file_name=f"markdown_scenarios_{product['brand']}_{product['region']}.csv".replace(" ", "_"),
++                           mime="text/csv")
+ 
+ with overstock_tab:
+     st.subheader("Top 20 overstocked styles")
+diff --git a/src/app/app.yaml b/src/app/app.yaml
+index 619a70b..0eaa5ab 100644
+--- a/src/app/app.yaml
++++ b/src/app/app.yaml
+@@ -7,6 +7,6 @@ env:
+   - name: SERVING_ENDPOINT
+     valueFrom: serving-endpoint
+   - name: DATABRICKS_WAREHOUSE_ID
+-    valueFrom: sql-warehouse
++    value: 94e9371f643e7c6d   # quick test: point at the starter warehouse directly
+   - name: INVENTORY_TABLE
+     valueFrom: inventory-table

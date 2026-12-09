@@ -1,0 +1,56 @@
+# CI: every pull request must pass unit tests AND IT's app policy before it can merge.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest -q tests
+
+  policy:
+    name: IT app policy (${{ matrix.target }})
+    needs: test
+    # Forks get no credentials, so their PRs stop after the offline checks.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Jobs that call the workspace run where it is reachable. The demo workspace has an IP allowlist, so the demo
+    # sets the repo variable WORKSPACE_RUNNER=self-hosted. Otherwise this uses ubuntu-latest.
+    runs-on: ${{ vars.WORKSPACE_RUNNER || 'ubuntu-latest' }}
+    environment: ci
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [staging, prod]
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}   # a secret so public logs mask it
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      # Preferred: workload identity federation (no secret). Set DATABRICKS_AUTH_TYPE: github-oidc,
+      # add `id-token: write` permission and drop the secret below.
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      DATABRICKS_AUTH_TYPE: oauth-m2m
+      DATABRICKS_CONFIG_FILE: /tmp/no-databrickscfg-ci   # ignore any profiles on a self-hosted runner
+      BUNDLE_VAR_inventory_table: ${{ secrets.INVENTORY_TABLE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyyaml
+      - uses: databricks/setup-cli@main
+      - name: Bundle validate
+        run: databricks bundle validate --strict -t ${{ matrix.target }}
+      - name: IT app policy checks
+        run: ./scripts/check_policy.sh ${{ matrix.target }}

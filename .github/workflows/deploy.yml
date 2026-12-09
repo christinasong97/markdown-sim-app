@@ -1,0 +1,75 @@
+# CD: every deploy runs as the CI/CD service principal; no person deploys to a shared environment.
+#
+#   merge to main            -> staging (markdown-sim-stg)
+#   publish a GitHub Release -> prod    (markdown-sim-prod), after a required reviewer approves
+#   Run workflow (manual)    -> redeploy any tag to staging or prod, e.g. roll back to v1.0.0
+#
+# The "prod" environment has a required reviewer, so every prod deploy waits for an approval.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "resources/**", "databricks.yml", "policy/**"]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Git ref to deploy (tag, branch or commit). Use a previous tag to roll back.
+        required: true
+        default: main
+      target:
+        description: Environment
+        type: choice
+        options: [staging, prod]
+        default: staging
+
+permissions:
+  contents: read
+
+# One deploy per environment at a time.
+concurrency:
+  group: deploy-${{ github.event_name == 'release' && 'prod' || inputs.target || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to ${{ github.event_name == 'release' && 'prod' || inputs.target || 'staging' }}
+    # The demo workspace has an IP allowlist, so the demo uses a self-hosted runner (repo variable WORKSPACE_RUNNER).
+    runs-on: ${{ vars.WORKSPACE_RUNNER || 'ubuntu-latest' }}
+    environment:
+      name: ${{ github.event_name == 'release' && 'prod' || inputs.target || 'staging' }}
+      url: ${{ steps.health.outputs.app_url }}
+    env:
+      TARGET: ${{ github.event_name == 'release' && 'prod' || inputs.target || 'staging' }}
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}   # a secret so public logs mask it
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      DATABRICKS_AUTH_TYPE: oauth-m2m
+      DATABRICKS_CONFIG_FILE: /tmp/no-databrickscfg-ci
+      BUNDLE_VAR_inventory_table: ${{ secrets.INVENTORY_TABLE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyyaml
+      - uses: databricks/setup-cli@main
+      - name: Validate
+        run: databricks bundle validate --strict -t "$TARGET"
+      - name: IT app policy checks (same gate as the PR)
+        run: ./scripts/check_policy.sh "$TARGET"
+      - name: Deploy code, config, resources and permissions
+        run: databricks bundle deploy -t "$TARGET" --auto-approve
+      - name: Start the new app deployment
+        # deploy alone leaves the old code running; run creates a new deployment and restarts the app
+        run: databricks bundle run markdown_sim -t "$TARGET"
+      - name: Health check
+        id: health
+        run: |
+          APP=$(databricks bundle summary -t "$TARGET" -o json | jq -r '.resources.apps.markdown_sim.name')
+          ./scripts/wait_for_app.sh "$APP"
+          echo "app_url=$(databricks apps get "$APP" -o json | jq -r .url)" >> "$GITHUB_OUTPUT"

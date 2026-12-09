@@ -1,0 +1,10 @@
+.databricks/
+__pycache__/
+*.pyc
+.venv/
+.env
+.pytest_cache/
+.ruff_cache/
+
+# presenter notes stay local
+DEMO_SCRIPT.md
