@@ -45,11 +45,17 @@ jobs:
       BUNDLE_VAR_inventory_table: ${{ secrets.INVENTORY_TABLE }}
     steps:
       - uses: actions/checkout@v4
+      # GitHub-hosted runners need the tools installed; the self-hosted runner already has
+      # python3 + uv (check_policy.sh uses uv for pyyaml) and the Databricks CLI.
       - uses: actions/setup-python@v5
+        if: runner.environment == 'github-hosted'
         with:
           python-version: "3.11"
       - run: pip install pyyaml
+        if: runner.environment == 'github-hosted'
       - uses: databricks/setup-cli@main
+        if: runner.environment == 'github-hosted'
+      - run: databricks --version
       - name: Bundle validate
         run: databricks bundle validate --strict -t ${{ matrix.target }}
       - name: IT app policy checks

@@ -53,11 +53,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref || github.ref }}
+      # GitHub-hosted runners need the tools installed; the self-hosted runner already has
+      # python3 + uv (check_policy.sh uses uv for pyyaml) and the Databricks CLI.
       - uses: actions/setup-python@v5
+        if: runner.environment == 'github-hosted'
         with:
           python-version: "3.11"
       - run: pip install pyyaml
+        if: runner.environment == 'github-hosted'
       - uses: databricks/setup-cli@main
+        if: runner.environment == 'github-hosted'
+      - run: databricks --version
       - name: Validate
         run: databricks bundle validate --strict -t "$TARGET"
       - name: IT app policy checks (same gate as the PR)
