@@ -11,13 +11,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get("BUNDLE_ROOT") or Path(__file__).resolve().parents[1])
 
 
 def load_policy() -> dict:
@@ -27,8 +28,21 @@ def load_policy() -> dict:
 def local_source_dir(app: dict) -> Path:
     """Map the resolved workspace path (.../files/src/app) back to the repo folder."""
     remote = app.get("source_code_path", "")
-    rel = remote.split("/files/", 1)[1] if "/files/" in remote else remote
-    return ROOT / rel
+    if "/files/" in remote:                       # resolved by the CLI: <bundle root>/files/<path>
+        return ROOT / remote.split("/files/", 1)[1]
+    if Path(remote).is_absolute() and Path(remote).exists():   # resolved from YAML in the workspace
+        return Path(remote)
+    return ROOT / remote
+
+
+def _rel(path: Path, src: Path) -> Path:
+    """Path for messages: relative to the repo root (src/app's grandparent), e.g. src/app/app.yaml."""
+    for base in (ROOT, src.parents[1] if len(src.parents) > 1 else src):
+        try:
+            return path.relative_to(base)
+        except ValueError:
+            continue
+    return path
 
 
 def check_app(key: str, app: dict, target: str, deployer: str, cicd_sp: str, rules: dict) -> list[tuple[str, str]]:
@@ -56,8 +70,8 @@ def check_app(key: str, app: dict, target: str, deployer: str, cicd_sp: str, rul
         others = [m for m in managers if m != cicd_sp]
         if others:
             f.append(("APP-04", f"only the CI/CD service principal may manage a {target} app, but CAN_MANAGE "
-                                   f"would go to {others}. {target} is deployed by GitHub Actions, not from a laptop "
-                                   f"(the deploying identity is granted CAN_MANAGE automatically)."))
+                                   f"would go to {others}. {target} is deployed by the pipeline, not by a person "
+                                   f"(whoever deploys is granted CAN_MANAGE automatically)."))
 
     allowed = rules["APP-05"]["allowed"]
     for res in app.get("resources", []):
@@ -84,12 +98,12 @@ def check_app(key: str, app: dict, target: str, deployer: str, cicd_sp: str, rul
         if path.is_file() and path.suffix in {".py", ".yaml", ".yml", ".toml", ".json", ".txt", ".env", ""}:
             for n, line in enumerate(path.read_text(errors="ignore").splitlines(), 1):
                 if any(p.search(line) for p in pats):
-                    f.append(("APP-08", f"{path.relative_to(ROOT)}:{n}: looks like a hard-coded credential or host"))
+                    f.append(("APP-08", f"{_rel(path, src)}:{n}: looks like a hard-coded credential or host"))
     app_yaml = src / "app.yaml"
     if app_yaml.exists():
         for env in (yaml.safe_load(app_yaml.read_text()) or {}).get("env", []):
             if re.match(r["id_like_env_value"], str(env.get("value", ""))):
-                f.append(("APP-08", f"{app_yaml.relative_to(ROOT)}: env {env['name']} hard-codes an ID; declare a "
+                f.append(("APP-08", f"{_rel(app_yaml, src)}: env {env['name']} hard-codes an ID; declare a "
                                        f"resource in resources/*.app.yml and use valueFrom"))
 
     req = src / "requirements.txt"
@@ -97,8 +111,32 @@ def check_app(key: str, app: dict, target: str, deployer: str, cicd_sp: str, rul
         for n, line in enumerate(req.read_text().splitlines(), 1):
             line = line.split("#")[0].strip()
             if line and not line.startswith("-") and not re.search(r"(==|~=|>=)", line):
-                f.append(("APP-09", f"{req.relative_to(ROOT)}:{n}: '{line}' has no version pin"))
+                f.append(("APP-09", f"{_rel(req, src)}:{n}: '{line}' has no version pin"))
     return f
+
+
+def report(bundle: dict, target: str) -> int:
+    """Print the policy report for one resolved bundle; return 1 if any rule fails, else 0."""
+    rules = load_policy()
+
+    deployer = bundle["workspace"]["current_user"]["userName"]
+    cicd_sp = bundle.get("variables", {}).get("cicd_service_principal", {}).get("value", "")
+    apps = bundle.get("resources", {}).get("apps", {})
+
+    findings = [(k, rid, msg) for k, app in apps.items()
+                for rid, msg in check_app(k, app, target, deployer, cicd_sp, rules)]
+
+    print(f"IT app policy · target={target} · deployer={deployer} · apps={len(apps)}")
+    for rid, rule in rules.items():
+        hits = [(k, m) for k, r, m in findings if r == rid]
+        print(f"  {'FAIL' if hits else 'PASS'}  {rid}  {rule['title']}")
+        for k, m in hits:
+            print(f"          - [{k}] {m}")
+    if findings:
+        print(f"\n{len(findings)} policy finding(s). Fix them, or ask IT for an exception.")
+        return 1
+    print("\nAll policy checks passed.")
+    return 0
 
 
 def main() -> int:
@@ -107,27 +145,7 @@ def main() -> int:
     ap.add_argument("bundle_json", nargs="?", help="file from `bundle validate -o json` (default: stdin)")
     args = ap.parse_args()
     raw = Path(args.bundle_json).read_text() if args.bundle_json else sys.stdin.read()
-    bundle = json.loads(raw)
-    rules = load_policy()
-
-    deployer = bundle["workspace"]["current_user"]["userName"]
-    cicd_sp = bundle.get("variables", {}).get("cicd_service_principal", {}).get("value", "")
-    apps = bundle.get("resources", {}).get("apps", {})
-
-    findings = [(k, rid, msg) for k, app in apps.items()
-                for rid, msg in check_app(k, app, args.target, deployer, cicd_sp, rules)]
-
-    print(f"IT app policy · target={args.target} · deployer={deployer} · apps={len(apps)}")
-    for rid, rule in rules.items():
-        hits = [(k, m) for k, r, m in findings if r == rid]
-        print(f"  {'FAIL' if hits else 'PASS'}  {rid}  {rule['title']}")
-        for k, m in hits:
-            print(f"          - [{k}] {m}")
-    if findings:
-        print(f"\n{len(findings)} policy finding(s). Fix them, or ask IT for an exception in the PR.")
-        return 1
-    print("\nAll policy checks passed.")
-    return 0
+    return report(json.loads(raw), args.target)
 
 
 if __name__ == "__main__":

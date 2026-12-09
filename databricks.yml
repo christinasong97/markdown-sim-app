@@ -44,6 +44,24 @@ targets:
     default: true
     variables:
       app_name: markdown-sim-dev
+    resources:
+      jobs:
+        # Run this from Bundle resources before you merge: it checks your Git folder's files against
+        # IT's app policy exactly as the pipeline will deploy them to staging and prod.
+        check_it_policy:
+          name: Check IT policy (markdown-sim)
+          tasks:
+            - task_key: check
+              environment_key: policy
+              spark_python_task:
+                python_file: ./policy/check_in_workspace.py
+                parameters: ["--targets", "staging,prod"]
+          environments:
+            - environment_key: policy
+              spec:
+                environment_version: "2"
+                dependencies:
+                  - pyyaml
 
   staging:
     mode: production

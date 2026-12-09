@@ -31,16 +31,18 @@ targets:
 In CI the same value comes from the GitHub environment secret `INVENTORY_TABLE` (a secret, so public
 Actions logs mask it, like `DATABRICKS_HOST`).
 
-## Data scientist loop (all in the browser)
+## Data scientist loop (all inside Databricks)
 
 1. **Workspace → Create → Git folder** with this repo's URL. Add `local/overrides.yml` (above).
-2. Open `databricks.yml` → **Deployments** → target **dev** → **Deploy**. Then in **Bundle resources**, click run
-   next to `markdown_sim` to start your copy (`markdown-sim-dev`).
-3. Make your change in the workspace editor, then **Git → Create Branch**, and **Commit & Push**.
-4. On GitHub, **Compare & pull request**. CI runs unit tests, bundle validate and **IT's policy checks**, and
-   tells you exactly what to fix.
-5. Merge → staging deploys itself. **Releases → Draft a new release** → prod deploys after a required reviewer
-   approves.
+2. **Git → Create Branch**, make your change (by hand or with Genie Code).
+3. Open `databricks.yml` → **Deployments** → target **dev** → **Deploy**. In **Bundle resources**, run
+   `markdown_sim` to try your copy (`markdown-sim-dev`), then run **Check IT policy**: it checks your
+   change against IT's rules exactly as the pipeline will deploy it to staging and prod.
+4. **Git → Commit & Push**, then **⋮ → Merge** your branch into `main`. The push to `main` deploys
+   staging as the CI/CD service principal (the pipeline runs IT's checks again before deploying).
+5. Prod: an approver publishes a GitHub release and approves the `prod` deployment.
+
+Teams that protect `main` open a pull request instead of merging in step 4; the same checks run on it.
 
 Prefer a terminal? The same steps with the CLI:
 
