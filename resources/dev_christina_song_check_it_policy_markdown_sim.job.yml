@@ -1,0 +1,31 @@
+resources:
+  jobs:
+    dev_christina_song_check_it_policy_markdown_sim:
+      name: 'Check IT policy (markdown-sim)'
+      tasks:
+        - task_key: check
+          disabled: false
+          email_notifications: {}
+          environment_key: policy
+          run_if: ALL_SUCCESS
+          spark_python_task:
+            parameters:
+              - --targets
+              - staging,prod
+            python_file: /Workspace/Users/christina.song@databricks.com/.bundle/markdown-sim-app/dev/files/policy/check_in_workspace.py
+          timeout_seconds: 0
+      edit_mode: UI_LOCKED
+      email_notifications: {}
+      environments:
+        - environment_key: policy
+          spec:
+            dependencies:
+              - pyyaml
+            environment_version: "2"
+      max_concurrent_runs: 4
+      queue:
+        enabled: true
+      tags:
+        "dev": "christina_song"
+      timeout_seconds: 0
+      webhook_notifications: {}
