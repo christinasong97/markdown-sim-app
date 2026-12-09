@@ -24,6 +24,11 @@ APP_ID=$(jq -r .applicationId <<<"$SP_JSON")  # UUID (DATABRICKS_CLIENT_ID in Gi
 echo "   $SP_NAME  id=$SP_ID  application_id=$APP_ID"
 
 echo "== 2. Grant what the deployer needs"
+# Workspace entitlements: without workspace-access every CLI call returns 403.
+"${DB[@]}" service-principals patch "$SP_ID" --json '{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+  "Operations":[{"op":"add","path":"entitlements","value":[{"value":"workspace-access"},{"value":"databricks-sql-access"}]}]}'
+# To grant the app SELECT on the inventory table the deployer needs MANAGE on it:
+#   GRANT MANAGE ON TABLE <catalog>.<schema>.inventory TO `<application-id>`
 # The deployer must be able to manage what it attaches to the app (it grants the app's own SP access).
 EP_ID=$("${DB[@]}" serving-endpoints get "$ENDPOINT" -o json | jq -r .id)
 "${DB[@]}" permissions update serving-endpoints "$EP_ID" --json \
